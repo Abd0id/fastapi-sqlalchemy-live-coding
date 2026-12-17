@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FastAPI & SQLAlchemy 2.0 — Live Coding Quest</title>
+  <style>
+    :root {
+      --bg-deep: #090b14;
+      --bg-surface: rgba(17, 22, 37, 0.78);
+      --bg-card: rgba(23, 30, 50, 0.72);
+      --bg-card-hover: rgba(30, 39, 66, 0.88);
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-glow: rgba(56, 189, 248, 0.45);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-violet: #8b5cf6;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --code-bg: rgba(15, 23, 42, 0.85);
+      --code-border: rgba(56, 189, 248, 0.22);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.55;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.16), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.15), transparent 36%),
+        radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.12), transparent 45%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      background-attachment: fixed;
+    }
+
+    /* Particle Canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Sticky Gamified HUD */
+    .hud {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(9, 11, 20, 0.84);
+      border-bottom: 1px solid var(--border-subtle);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.65);
+    }
+
+    .hud-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 14px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hud-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .player-badge {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .level-orb {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent-violet), var(--accent-cyan));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+      position: relative;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .level-orb.level-up-anim {
+      animation: orbPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes orbPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.28) rotate(-6deg); box-shadow: 0 0 36px rgba(16, 185, 129, 0.85); }
+      100% { transform: scale(1) rotate(0); }
+    }
+
+    .level-orb .lvl-label {
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.85;
+      line-height: 1;
+    }
+
+    .level-orb .lvl-num {
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .title-stack h1 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rank-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.18);
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      color: #c4b5fd;
+      transition: all 0.3s ease;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-chip {
+      background: rgba(23, 30, 50, 0.9);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-chip.xp-chip {
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--accent-cyan);
+    }
+
+    .stat-chip.streak-chip {
+      border-color: rgba(245, 158, 11, 0.35);
+      color: var(--accent-amber);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .stat-chip.streak-chip.bump {
+      transform: scale(1.16);
+    }
+
+    .timer-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+    }
+
+    .btn-icon {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      border-radius: 7px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+
+    .btn-icon:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent-cyan);
+    }
+
+    .btn-icon.danger:hover {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: var(--accent-rose);
+      color: #fda4af;
+    }
+
+    /* Progress Bar */
+    .xp-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .xp-track {
+      flex: 1;
+      height: 11px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .xp-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-violet), var(--accent-cyan), var(--accent-emerald));
+      background-size: 200% 100%;
+      animation: shimmer 3s linear infinite;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    .xp-pct {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 92px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 26px 22px 90px;
+    }
+
+    /* Controls Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-surface);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .filter-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      outline: none;
+      width: 210px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+
+    /* Phase Card */
+    .phases-list {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .phase-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      animation: slideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .phase-card.phase-complete {
+      border-color: rgba(16, 185, 129, 0.45);
+      box-shadow: 0 0 28px -8px rgba(16, 185, 129, 0.25);
+    }
+
+    .phase-header {
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      cursor: pointer;
+      user-select: none;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.02), transparent);
+      border-bottom: 1px solid transparent;
+      transition: background 0.2s ease;
+    }
+
+    .phase-card:not(.collapsed) .phase-header {
+      border-bottom-color: var(--border-subtle);
+    }
+
+    .phase-header:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .phase-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .phase-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+      transition: all 0.3s ease;
+    }
+
+    .phase-card.phase-complete .phase-icon {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.5);
+      transform: rotate(-4deg) scale(1.05);
+    }
+
+    .phase-heading h2 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .boss-badge {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      display: none;
+    }
+
+    .phase-card.phase-complete .boss-badge {
+      display: inline-flex;
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .phase-desc {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .phase-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .phase-ring-text {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      background: rgba(15, 23, 42, 0.7);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .phase-card.phase-complete .phase-ring-text {
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .chevron {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      transition: transform 0.25s ease;
+    }
+
+    .phase-card.collapsed .chevron {
+      transform: rotate(-90deg);
+    }
+
+    .phase-body {
+      padding: 16px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .phase-card.collapsed .phase-body {
+      display: none;
+    }
+
+    /* Quest Group (e.g. 1.1 Settings) */
+    .quest-group {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .quest-group.group-complete {
+      border-color: rgba(16, 185, 129, 0.32);
+      background: rgba(16, 185, 129, 0.05);
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+    }
+
+    .group-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .file-tag {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--accent-cyan);
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .xp-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.03em;
+    }
+
+    /* Individual Checklist Items */
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.15s ease;
+      position: relative;
+    }
+
+    .step-item:hover {
+      background: var(--bg-card-hover);
+      transform: translateX(3px);
+    }
+
+    /* Custom Animated Checkbox */
+    .chk-box {
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      border: 2px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .step-item:hover .chk-box {
+      border-color: var(--accent-cyan);
+    }
+
+    .chk-box svg {
+      width: 13px;
+      height: 13px;
+      stroke: #06121c;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      transition: stroke-dashoffset 0.25s ease 0.05s;
+    }
+
+    .step-item.checked .chk-box,
+    .group-title.checked .chk-box {
+      background: linear-gradient(135deg, var(--accent-emerald), var(--accent-cyan));
+      border-color: transparent;
+      transform: scale(1.08);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+    }
+
+    .step-item.checked .chk-box svg,
+    .group-title.checked .chk-box svg {
+      stroke-dashoffset: 0;
+    }
+
+    .step-text {
+      font-size: 0.87rem;
+      color: var(--text-main);
+      flex: 1;
+      transition: color 0.22s ease, opacity 0.22s ease;
+    }
+
+    .step-item.checked .step-text {
+      color: var(--text-muted);
+      opacity: 0.62;
+      text-decoration: line-through;
+      text-decoration-color: rgba(16, 185, 129, 0.55);
+    }
+
+    .step-text code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      background: var(--code-bg);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      color: #7dd3fc;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .step-xp {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: rgba(56, 189, 248, 0.7);
+      padding-top: 3px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.75;
+    }
+
+    .step-item.checked .step-xp {
+      color: var(--accent-emerald);
+    }
+
+    /* Command Box in Phase 7 */
+    .cmd-banner {
+      background: rgba(9, 13, 24, 0.92);
+      border: 1px solid var(--code-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.83rem;
+      color: #a5f3fc;
+    }
+
+    /* Floating XP Popup */
+    .xp-float {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #34d399;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+      z-index: 1000;
+      animation: floatUp 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .xp-float.bonus {
+      font-size: 1.15rem;
+      color: #fbbf24;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(6px) scale(0.8); }
+      20% { opacity: 1; transform: translateY(-6px) scale(1.08); }
+      100% { opacity: 0; transform: translateY(-42px) scale(0.95); }
+    }
+
+    /* Toast Banner */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1001;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(17, 24, 39, 0.95);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(16, 185, 129, 0.25);
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: toastIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), toastOut 0.35s ease 3.1s forwards;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px) scale(0.9); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    @keyframes toastOut {
+      to { opacity: 0; transform: translateY(12px); }
+    }
+
+    /* Victory Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 16, 0.82);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1100;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .victory-card {
+      background: linear-gradient(160deg, #131a2e, #0d1220);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 50px rgba(56, 189, 248, 0.25);
+      border-radius: 24px;
+      max-width: 480px;
+      width: 100%;
+      padding: 34px 30px;
+      text-align: center;
+      animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .trophy {
+      font-size: 4rem;
+      margin-bottom: 10px;
+      display: inline-block;
+      animation: trophyBounce 1.6s ease-in-out infinite;
+    }
+
+    @keyframes trophyBounce {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-10px) rotate(3deg); }
+    }
+
+    .victory-card h2 {
+      font-size: 1.65rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #38bdf8, #34d399, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .victory-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 22px 0;
+    }
+
+    .v-stat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 8px;
+    }
+
+    .v-stat .val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .v-stat .lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-violet), var(--accent-cyan));
+      border: none;
+      color: white;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 11px 24px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.35);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(56, 189, 248, 0.5);
+    }
+
+    @media (max-width: 680px) {
+      .hud-top { flex-direction: column; align-items: flex-start; }
+      .search-input { width: 100%; }
+      .toolbar { flex-direction: column; align-items: stretch; }
+      .toolbar-right { justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Sticky Gamified HUD -->
+  <header class="hud">
+    <div class="hud-inner">
+      <div class="hud-top">
+        <div class="player-badge">
+          <div class="level-orb" id="level-orb">
+            <span class="lvl-label">LVL</span>
+            <span class="lvl-num" id="lvl-num">1</span>
+          </div>
+          <div class="title-stack">
+            <h1>
+              FastAPI &amp; SQLAlchemy 2.0 Quest
+              <span class="rank-pill" id="rank-pill">Environment Apprentice</span>
+            </h1>
+            <p class="subtitle">Modular Layered Architecture • Entity ↔ DTO • Exception Handlers</p>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-chip xp-chip" title="Experience Points">
+            ⚡ <span id="xp-display">0</span> XP
+          </div>
+          <div class="stat-chip streak-chip" id="streak-chip" title="Current Check Streak">
+            🔥 <span id="streak-display">0</span>x
+          </div>
+          <div class="timer-chip" title="Live Coding Stopwatch">
+            <span>⏱️</span>
+            <span id="timer-display">00:00</span>
+            <button class="btn-icon" id="timer-toggle" title="Start / Pause Timer">▶</button>
+            <button class="btn-icon" id="timer-reset" title="Reset Timer">↺</button>
+          </div>
+          <button class="btn-icon" id="sound-toggle" title="Toggle Synth Sound Effects">🔊 SFX</button>
+          <button class="btn-icon danger" id="reset-all" title="Reset All Progress">Reset Run</button>
+        </div>
+      </div>
+
+      <div class="xp-bar-wrap">
+        <div class="xp-track">
+          <div class="xp-fill" id="xp-fill"></div>
+        </div>
+        <div class="xp-pct" id="xp-pct">0 / 0 (0%)</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <div class="toolbar">
+      <div class="filter-group">
+        <button class="filter-btn active" data-filter="all">All Phases</button>
+        <button class="filter-btn" data-filter="todo">Remaining</button>
+        <button class="filter-btn" data-filter="done">Completed</button>
+      </div>
+
+      <div class="toolbar-right">
+        <input type="text" id="search-input" class="search-input" placeholder="Search tasks, files, hints..." />
+        <button class="btn-icon" id="expand-all">Expand All</button>
+        <button class="btn-icon" id="collapse-all">Collapse All</button>
+      </div>
+    </div>
+
+    <div class="phases-list" id="phases-root"></div>
+  </main>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Victory Modal -->
+  <div class="modal-backdrop" id="victory-modal">
+    <div class="victory-card">
+      <div class="trophy">🏆</div>
+      <h2>QUEST COMPLETE!</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem;">
+        Every layer is wired, every DTO mapped, and every exception handled cleanly. You nailed the architecture!
+      </p>
+      <div class="victory-stats">
+        <div class="v-stat">
+          <div class="val" id="v-xp">0</div>
+          <div class="lbl">Total XP</div>
+        </div>
+        <div class="v-stat">
+          <div class="val" id="v-streak">0x</div>
+          <div class="lbl">Best Streak</div>
+        </div>
+        <div class="v-stat">
+          <div class="val" id="v-time">00:00</div>
+          <div class="lbl">Run Time</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="close-victory">Keep Reviewing 🚀</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // QUEST DATA (Exact bottom-up live coding flow + subtle memory joggers)
+    // =========================================================================
+    const QUEST_PHASES = [
+      {
+        id: "p1",
+        icon: "⚙️",
+        title: "Phase 1: Configuration & Database Setup",
+        desc: "Where the database lives, how we connect, and how each request gets its own isolated session.",
+        groups: [
+          {
+            id: "g1_1",
+            title: "1.1 Settings",
+            file: "app/core/config.py",
+            steps: [
+              "Declare a settings class (<code>BaseSettings</code>) reading from the environment / <code>.env</code> so the DB URL isn't hard-coded.",
+              "Give <code>DATABASE_URL</code> a sensible local default (<code>sqlite:///./products.db</code>) for development.",
+              "Configure <code>model_config</code> via <code>SettingsConfigDict</code> (<code>env_file=\".env\"</code>, <code>extra=\"ignore\"</code>) so extra entries don't crash.",
+              "Expose a single shared <code>settings</code> instance for the rest of the app."
+            ]
+          },
+          {
+            id: "g1_2",
+            title: "1.2 Declarative Base",
+            file: "app/db/base.py",
+            steps: [
+              "Create <code>class Base(DeclarativeBase)</code> to hold the shared table metadata across all ORM entities."
+            ]
+          },
+          {
+            id: "g1_3",
+            title: "1.3 Engine & Session Injection",
+            file: "app/db/session.py",
+            steps: [
+              "Build the <code>engine</code> connection pool from <code>settings.DATABASE_URL</code>.",
+              "For SQLite, pass <code>connect_args</code> with <code>check_same_thread</code> disabled for FastAPI worker threads.",
+              "Configure <code>SessionLocal</code> via <code>sessionmaker</code> with <code>autocommit=False</code> and <code>autoflush=False</code> bound to <code>engine</code>.",
+              "Write the <code>get_db</code> generator dependency: open session → <code>yield</code> in <code>try</code> → <code>rollback</code> &amp; re-raise on error → <code>close</code> in <code>finally</code>."
+            ]
+          }
+        ]
+      },
+      {
+        id: "p2",
+        icon: "🧱",
+        title: "Phase 2: Entity Modeling (SQLAlchemy 2.0)",
+        desc: "Describe the products table with modern typed Mapped[...] and mapped_column() syntax.",
+        groups: [
+          {
+            id: "g2_1",
+            title: "2.1 Product Entity",
+            file: "app/models/product.py",
+            steps: [
+              "Inherit from <code>Base</code> and set <code>__tablename__ = \"products\"</code>.",
+              "Add table-level <code>__table_args__</code> (trailing comma tuple!) with a <code>CheckConstraint</code> ensuring <code>\"price >= 0\"</code>.",
+              "Define <code>id: Mapped[int]</code> as primary key, indexed, and auto-incremented.",
+              "Define <code>name: Mapped[str]</code> with <code>String(255)</code>, required and <code>unique=True</code>.",
+              "Define <code>price: Mapped[float]</code> with <code>Float</code>, required."
+            ]
+          }
+        ]
+      },
+      {
+        id: "p3",
+        icon: "🔄",
+        title: "Phase 3: DTOs (Pydantic v2) & Entity-DTO Mapping",
+        desc: "Separate public API contracts from database entities and centralize every conversion.",
+        groups: [
+          {
+            id: "g3_1",
+            title: "3.1 Pydantic DTOs",
+            file: "app/schemas/product.py",
+            steps: [
+              "<code>ProductBase</code>: shared fields with <code>Field(...)</code> validation (<code>name</code> length 1..255, <code>price</code> with <code>ge=0</code>).",
+              "<code>ProductCreate</code>: inherits from <code>ProductBase</code> (no <code>id</code> — generated by the DB).",
+              "<code>ProductUpdate</code>: optional fields (<code>default=None</code>, keeping the same <code>Field</code> constraints) for flexible updates.",
+              "<code>ProductResponse</code>: adds <code>id: int</code> and sets <code>model_config = ConfigDict(from_attributes=True)</code>."
+            ]
+          },
+          {
+            id: "g3_2",
+            title: "3.2 Dedicated Mapper",
+            file: "app/mappers/product_mapper.py",
+            steps: [
+              "Creation DTO → Entity (<code>to_entity</code>): build and return a new unsaved <code>Product</code> instance.",
+              "Update DTO → Entity (<code>update_entity</code>): dump sent fields (<code>model_dump(exclude_unset=True)</code>) and apply non-<code>None</code> values via <code>setattr</code>.",
+              "Entity → Response DTO (<code>to_dto</code>): convert an ORM instance via <code>ProductResponse.model_validate</code>.",
+              "Entities → Response DTOs (<code>to_dto_list</code>): map a list of entities by reusing <code>to_dto</code>."
+            ]
+          }
+        ]
+      },
+      {
+        id: "p4",
+        icon: "🛡️",
+        title: "Phase 4: Custom Exceptions & Centralized Handlers",
+        desc: "Keep HTTP concerns out of the Service layer and translate domain errors in one module.",
+        groups: [
+          {
+            id: "g4_1",
+            title: "4.1 Domain Exceptions",
+            file: "app/core/exceptions.py",
+            steps: [
+              "Create base <code>AppException(Exception)</code> storing <code>message</code> and forwarding to <code>super().__init__</code>.",
+              "Create <code>ProductNotFoundException</code> storing <code>product_id</code> with a clear not-found message.",
+              "Create <code>ProductAlreadyExistsException</code> storing <code>name</code> with a clear conflict message."
+            ]
+          },
+          {
+            id: "g4_2",
+            title: "4.2 FastAPI Exception Handlers",
+            file: "app/core/exception_handlers.py",
+            steps: [
+              "Create <code>register_exception_handlers(app: FastAPI)</code> returning a consistent JSON shape (<code>error</code>, <code>message</code>, <code>path</code>).",
+              "Handle <code>ProductNotFoundException</code> → <strong>404</strong> (<code>HTTP_404_NOT_FOUND</code>).",
+              "Handle <code>ProductAlreadyExistsException</code> → <strong>409</strong> (<code>HTTP_409_CONFLICT</code>).",
+              "Handle <code>RequestValidationError</code> → <strong>422</strong> (<code>HTTP_422_UNPROCESSABLE_CONTENT</code>), formatting <code>exc.errors()</code>.",
+              "Handle <code>SQLAlchemyError</code> &amp; fallback <code>Exception</code> → safe <strong>500</strong> without leaking SQL internals."
+            ]
+          }
+        ]
+      },
+      {
+        id: "p5",
+        icon: "🏗️",
+        title: "Phase 5: Layered CRUD (Repository → Service → Router)",
+        desc: "Strict separation of responsibilities wired together with FastAPI's Depends().",
+        groups: [
+          {
+            id: "g5_1",
+            title: "5.1 Repository Layer (Entities Only)",
+            file: "app/repositories/product_repository.py",
+            steps: [
+              "Create <code>ProductRepository</code> receiving <code>db: Session</code> in <code>__init__</code>.",
+              "<code>create</code>: <code>add</code>, <code>commit</code>, <code>refresh</code>; <code>rollback</code> &amp; re-raise on <code>SQLAlchemyError</code>.",
+              "<code>get_all</code>: run 2.0 <code>select(Product)</code> via <code>db.scalars(...).all()</code>.",
+              "<code>get_by_id</code> (via <code>db.get</code>) and <code>get_by_name</code> (via <code>select(Product).where(...)</code>).",
+              "<code>update</code> &amp; <code>delete</code>: commit changes with <code>rollback</code> &amp; re-raise on <code>SQLAlchemyError</code>.",
+              "Write <code>get_product_repository</code> provider injecting <code>db: Session = Depends(get_db)</code>."
+            ]
+          },
+          {
+            id: "g5_2",
+            title: "5.2 Service Layer (Business Rules)",
+            file: "app/services/product_service.py",
+            steps: [
+              "Create <code>ProductService</code> receiving <code>repository: ProductRepository</code>.",
+              "<code>create_product</code>: check <code>get_by_name</code> → <code>raise ProductAlreadyExistsException</code> if taken; else map → save → return DTO.",
+              "<code>get_all_products</code> &amp; <code>get_product_by_id</code> (<code>raise ProductNotFoundException</code> if <code>None</code>).",
+              "<code>update_product</code>: verify existence (404), check name collision on rename (409), apply mapper, save, return DTO.",
+              "<code>delete_product</code>: verify existence (404), then delete via repository.",
+              "Write <code>get_product_service</code> provider injecting <code>Depends(get_product_repository)</code>."
+            ]
+          },
+          {
+            id: "g5_3",
+            title: "5.3 Router Layer (HTTP Endpoints)",
+            file: "app/routers/product_router.py",
+            steps: [
+              "Instantiate <code>APIRouter(prefix=\"/products\", tags=[\"Products\"])</code>.",
+              "<code>POST \"/\"</code> (<code>201 Created</code>, <code>response_model=ProductResponse</code>).",
+              "<code>GET \"/\"</code> (<code>200 OK</code>, <code>response_model=list[ProductResponse]</code>).",
+              "<code>GET \"/{product_id}\"</code> &amp; <code>PUT \"/{product_id}\"</code> (<code>200 OK</code>, <code>response_model=ProductResponse</code>).",
+              "<code>DELETE \"/{product_id}\"</code> (<code>204 No Content</code>) — inject <code>Depends(get_product_service)</code> in all routes."
+            ]
+          }
+        ]
+      },
+      {
+        id: "p6",
+        icon: "🚀",
+        title: "Phase 6: Application Entry Point",
+        desc: "Connect table initialization, centralized exception handlers, and routers.",
+        groups: [
+          {
+            id: "g6_1",
+            title: "6.1 Assemble FastAPI App",
+            file: "app/main.py",
+            steps: [
+              "Import <code>app.models.product</code> so <code>Product</code> registers on <code>Base.metadata</code> before table creation.",
+              "Define <code>@asynccontextmanager</code> <code>lifespan(app: FastAPI)</code> calling <code>Base.metadata.create_all(bind=engine)</code>.",
+              "Instantiate <code>FastAPI</code> with title, version, and <code>lifespan=lifespan</code>.",
+              "Call <code>register_exception_handlers(app)</code> and mount router via <code>app.include_router(...)</code>."
+            ]
+          }
+        ]
+      },
+      {
+        id: "p7",
+        icon: "🧪",
+        title: "Phase 7: Live Testing & Validation",
+        desc: "Boot the server, open Swagger UI (/docs), and demonstrate nominal + error flows.",
+        command: "uv run fastapi dev app/main.py",
+        groups: [
+          {
+            id: "g7_1",
+            title: "7.1 Nominal CRUD Flow",
+            file: "Swagger UI / Postman",
+            steps: [
+              "Create a product (<code>POST /products</code>) → verify <strong>201 Created</strong> and generated <code>id</code>.",
+              "List &amp; Get by ID (<code>GET /products</code>, <code>GET /products/1</code>) → verify <strong>200 OK</strong> DTO output.",
+              "Update product (<code>PUT /products/1</code>) → verify <strong>200 OK</strong> with updated fields.",
+              "Delete product (<code>DELETE /products/1</code>) → verify <strong>204 No Content</strong>."
+            ]
+          },
+          {
+            id: "g7_2",
+            title: "7.2 Exception Handler Showcase",
+            file: "Error Scenarios",
+            steps: [
+              "Request unknown ID (<code>GET /products/999</code>) → showcase custom <strong>404 Not Found</strong> JSON.",
+              "Create duplicate name → showcase custom <strong>409 Conflict</strong> JSON &amp; clean rollback.",
+              "Send invalid payload (empty name / negative price) → showcase custom <strong>422 Validation Error</strong> details."
+            ]
+          }
+        ]
+      }
+    ];
+
+    const RANKS = [
+      { minPct: 0,  lvl: 1, title: "Environment Apprentice" },
+      { minPct: 15, lvl: 2, title: "Session Plumber" },
+      { minPct: 30, lvl: 3, title: "Schema Architect" },
+      { minPct: 48, lvl: 4, title: "DTO Alchemist" },
+      { minPct: 65, lvl: 5, title: "Exception Guardian" },
+      { minPct: 85, lvl: 6, title: "Layered Craftsman" },
+      { minPct: 100, lvl: 7, title: "FastAPI Grandmaster 👑" }
+    ];
+
+    const XP_PER_STEP = 25;
+    const XP_PHASE_BONUS = 100;
+    const STORAGE_KEY = "fastapi_live_coding_quest_v1";
+
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
+    let state = {
+      checked: {},
+      collapsed: {},
+      streak: 0,
+      bestStreak: 0,
+      soundOn: true,
+      elapsedSec: 0,
+      victoryShown: false
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && typeof saved === "object") {
+        state = { ...state, ...saved };
+      }
+    } catch (_) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // SYNTHESIZED WEB AUDIO SFX (Zero external assets)
+    // =========================================================================
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, type = "sine", duration = 0.11, delay = 0, vol = 0.12) {
+      if (!state.soundOn) return;
+      const ctx = getAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function sfxCheck(streak) {
+      const pitchBoost = Math.min(streak * 22, 220);
+      playTone(520 + pitchBoost, "triangle", 0.09, 0, 0.13);
+      playTone(780 + pitchBoost, "sine", 0.13, 0.045, 0.11);
+    }
+
+    function sfxUncheck() {
+      playTone(320, "sine", 0.08, 0, 0.07);
+    }
+
+    function sfxPhaseClear() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        playTone(f, "triangle", 0.22, i * 0.07, 0.15);
+      });
+    }
+
+    function sfxVictory() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        playTone(f, "triangle", 0.32, i * 0.085, 0.17);
+      });
+    }
+
+    // =========================================================================
+    // CANVAS PARTICLE & CONFETTI ENGINE
+    // =========================================================================
+    const canvas = document.getElementById("fx-canvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnSparks(x, y, count = 16, colors = ["#38bdf8", "#10b981", "#a78bfa", "#fbbf24"]) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 2.2 + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.2,
+          size: 3 + Math.random() * 3.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: 0.022 + Math.random() * 0.02,
+          gravity: 0.14,
+          rect: false
+        });
+      }
+    }
+
+    function spawnConfetti(bursts = 80) {
+      const colors = ["#38bdf8", "#10b981", "#8b5cf6", "#f59e0b", "#f43f5e", "#a5f3fc"];
+      for (let i = 0; i < bursts; i++) {
+        particles.push({
+          x: window.innerWidth * (0.15 + Math.random() * 0.7),
+          y: -15 - Math.random() * 40,
+          vx: (Math.random() - 0.5) * 7,
+          vy: 2.5 + Math.random() * 5,
+          size: 6 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: 0.005 + Math.random() * 0.006,
+          gravity: 0.08,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.22,
+          rect: true
+        });
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0 || p.y > canvas.height + 30) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        if (p.rect) {
+          p.rot += p.vrot;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    requestAnimationFrame(animateParticles);
+
+    function showFloatingXP(x, y, text, isBonus = false) {
+      const el = document.createElement("div");
+      el.className = "xp-float" + (isBonus ? " bonus" : "");
+      el.textContent = text;
+      el.style.left = `${Math.min(window.innerWidth - 130, Math.max(16, x))}px`;
+      el.style.top = `${Math.max(24, y - 10)}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+    }
+
+    function showToast(icon, title, subtitle) {
+      const wrap = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.innerHTML = `
+        <div style="font-size: 1.5rem">${icon}</div>
+        <div>
+          <div style="font-weight: 800; font-size: 0.88rem; color: #34d399">${title}</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted)">${subtitle}</div>
+        </div>
+      `;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    // =========================================================================
+    // CHECKLIST RENDERING & INTERACTION
+    // =========================================================================
+    let currentFilter = "all";
+    let searchQuery = "";
+    let currentLvl = 1;
+
+    function stepKey(groupId, idx) {
+      return `${groupId}__${idx}`;
+    }
+
+    function isPhaseComplete(phase) {
+      return phase.groups.every(g =>
+        g.steps.every((_, idx) => !!state.checked[stepKey(g.id, idx)])
+      );
+    }
+
+    function isGroupComplete(group) {
+      return group.steps.every((_, idx) => !!state.checked[stepKey(group.id, idx)]);
+    }
+
+    function computeTotals() {
+      let totalSteps = 0;
+      let doneSteps = 0;
+      let completedPhases = 0;
+
+      QUEST_PHASES.forEach(p => {
+        let pDone = true;
+        p.groups.forEach(g => {
+          g.steps.forEach((_, idx) => {
+            totalSteps++;
+            if (state.checked[stepKey(g.id, idx)]) {
+              doneSteps++;
+            } else {
+              pDone = false;
+            }
+          });
+        });
+        if (pDone) completedPhases++;
+      });
+
+      const xp = doneSteps * XP_PER_STEP + completedPhases * XP_PHASE_BONUS;
+      const pct = totalSteps ? Math.round((doneSteps / totalSteps) * 100) : 0;
+      return { totalSteps, doneSteps, completedPhases, xp, pct };
+    }
+
+    function updateHUD(animateLevel = true) {
+      const { totalSteps, doneSteps, xp, pct } = computeTotals();
+      document.getElementById("xp-display").textContent = xp;
+      document.getElementById("streak-display").textContent = state.streak;
+      document.getElementById("xp-fill").style.width = `${pct}%`;
+      document.getElementById("xp-pct").textContent = `${doneSteps} / ${totalSteps} (${pct}%)`;
+
+      let rank = RANKS[0];
+      for (const r of RANKS) {
+        if (pct >= r.minPct) rank = r;
+      }
+
+      const lvlEl = document.getElementById("lvl-num");
+      const orbEl = document.getElementById("level-orb");
+      if (rank.lvl !== currentLvl) {
+        const leveledUp = rank.lvl > currentLvl;
+        currentLvl = rank.lvl;
+        lvlEl.textContent = rank.lvl;
+        if (animateLevel && leveledUp) {
+          orbEl.classList.remove("level-up-anim");
+          void orbEl.offsetWidth;
+          orbEl.classList.add("level-up-anim");
+          showToast("🆙", `LEVEL ${rank.lvl} UNLOCKED!`, `Rank: ${rank.title}`);
+        }
+      } else {
+        lvlEl.textContent = rank.lvl;
+      }
+      document.getElementById("rank-pill").textContent = rank.title;
+
+      const soundBtn = document.getElementById("sound-toggle");
+      soundBtn.textContent = state.soundOn ? "🔊 SFX" : "🔇 Muted";
+
+      if (pct === 100 && !state.victoryShown) {
+        state.victoryShown = true;
+        saveState();
+        setTimeout(() => triggerVictory(xp), 350);
+      } else if (pct < 100) {
+        state.victoryShown = false;
+      }
+    }
+
+    function triggerVictory(xp) {
+      sfxVictory();
+      spawnConfetti(140);
+      document.getElementById("v-xp").textContent = xp;
+      document.getElementById("v-streak").textContent = `${state.bestStreak}x`;
+      document.getElementById("v-time").textContent = formatTime(state.elapsedSec);
+      document.getElementById("victory-modal").classList.add("open");
+    }
+
+    const CHECK_SVG = `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+    function renderPhases() {
+      const root = document.getElementById("phases-root");
+      root.innerHTML = "";
+      const q = searchQuery.trim().toLowerCase();
+
+      QUEST_PHASES.forEach((phase, pIdx) => {
+        let phaseTotal = 0;
+        let phaseDone = 0;
+        phase.groups.forEach(g => {
+          g.steps.forEach((_, idx) => {
+            phaseTotal++;
+            if (state.checked[stepKey(g.id, idx)]) phaseDone++;
+          });
+        });
+        const phaseComplete = phaseDone === phaseTotal;
+
+        if (currentFilter === "todo" && phaseComplete) return;
+        if (currentFilter === "done" && phaseDone === 0) return;
+
+        // Filter groups/steps by search query
+        const matchingGroups = phase.groups.filter(g => {
+          if (!q) return true;
+          if (g.title.toLowerCase().includes(q) || g.file.toLowerCase().includes(q)) return true;
+          return g.steps.some(s => s.toLowerCase().includes(q));
+        });
+        if (q && matchingGroups.length === 0 && !phase.title.toLowerCase().includes(q)) return;
+
+        const card = document.createElement("section");
+        card.className = `phase-card${phaseComplete ? " phase-complete" : ""}${state.collapsed[phase.id] ? " collapsed" : ""}`;
+        card.style.animationDelay = `${pIdx * 0.04}s`;
+
+        const header = document.createElement("div");
+        header.className = "phase-header";
+        header.innerHTML = `
+          <div class="phase-title-wrap">
+            <div class="phase-icon">${phaseComplete ? "✅" : phase.icon}</div>
+            <div class="phase-heading">
+              <h2>
+                ${phase.title}
+                <span class="boss-badge">+${XP_PHASE_BONUS} XP Cleared</span>
+              </h2>
+              <p class="phase-desc">${phase.desc}</p>
+            </div>
+          </div>
+          <div class="phase-meta">
+            <span class="phase-ring-text">${phaseDone} / ${phaseTotal}</span>
+            <span class="chevron">▼</span>
+          </div>
+        `;
+        header.addEventListener("click", () => {
+          state.collapsed[phase.id] = !state.collapsed[phase.id];
+          card.classList.toggle("collapsed", state.collapsed[phase.id]);
+          saveState();
+        });
+
+        const body = document.createElement("div");
+        body.className = "phase-body";
+
+        if (phase.command) {
+          const cmdBox = document.createElement("div");
+          cmdBox.className = "cmd-banner";
+          cmdBox.innerHTML = `
+            <span>$ ${phase.command}</span>
+            <button class="btn-icon copy-cmd">Copy</button>
+          `;
+          cmdBox.querySelector(".copy-cmd").addEventListener("click", (e) => {
+            e.stopPropagation();
+            navigator.clipboard?.writeText(phase.command);
+            e.target.textContent = "Copied!";
+            setTimeout(() => (e.target.textContent = "Copy"), 1400);
+          });
+          body.appendChild(cmdBox);
+        }
+
+        matchingGroups.forEach(group => {
+          const grpComplete = isGroupComplete(group);
+          if (currentFilter === "todo" && grpComplete) return;
+
+          const grpEl = document.createElement("div");
+          grpEl.className = `quest-group${grpComplete ? " group-complete" : ""}`;
+
+          const grpHeader = document.createElement("div");
+          grpHeader.className = "group-header";
+          grpHeader.innerHTML = `
+            <div class="group-title${grpComplete ? " checked" : ""}" title="Click to toggle entire section">
+              <div class="chk-box">${CHECK_SVG}</div>
+              <span>${group.title}</span>
+              <span class="file-tag">${group.file}</span>
+            </div>
+            <span class="xp-tag">${group.steps.length * XP_PER_STEP} XP</span>
+          `;
+
+          grpHeader.querySelector(".group-title").addEventListener("click", (ev) => {
+            const wasPhaseDone = isPhaseComplete(phase);
+            const targetState = !isGroupComplete(group);
+            let newlyChecked = 0;
+            group.steps.forEach((_, idx) => {
+              const k = stepKey(group.id, idx);
+              if (targetState && !state.checked[k]) newlyChecked++;
+              state.checked[k] = targetState;
+            });
+
+            if (targetState && newlyChecked > 0) {
+              state.streak += newlyChecked;
+              state.bestStreak = Math.max(state.bestStreak, state.streak);
+              bumpStreak();
+              spawnSparks(ev.clientX, ev.clientY, 20);
+              showFloatingXP(ev.clientX, ev.clientY, `+${newlyChecked * XP_PER_STEP} XP`);
+              if (!wasPhaseDone && isPhaseComplete(phase)) {
+                sfxPhaseClear();
+                spawnConfetti(65);
+                showToast("🎉", `${phase.title.split(":")[0]} Cleared!`, `+${XP_PHASE_BONUS} XP Phase Bonus!`);
+              } else {
+                sfxCheck(state.streak);
+              }
+            } else if (!targetState) {
+              state.streak = 0;
+              sfxUncheck();
+            }
+
+            saveState();
+            renderPhases();
+            updateHUD(true);
+          });
+
+          const stepsList = document.createElement("div");
+          stepsList.className = "steps-list";
+
+          group.steps.forEach((stepHtml, idx) => {
+            const k = stepKey(group.id, idx);
+            const isChecked = !!state.checked[k];
+            if (currentFilter === "todo" && isChecked) return;
+            if (currentFilter === "done" && !isChecked) return;
+            if (q && !stepHtml.toLowerCase().includes(q) && !group.title.toLowerCase().includes(q) && !group.file.toLowerCase().includes(q)) return;
+
+            const item = document.createElement("div");
+            item.className = `step-item${isChecked ? " checked" : ""}`;
+            item.innerHTML = `
+              <div class="chk-box">${CHECK_SVG}</div>
+              <div class="step-text">${stepHtml}</div>
+              <div class="step-xp">+${XP_PER_STEP}</div>
+            `;
+
+            item.addEventListener("click", (ev) => {
+              const wasPhaseDone = isPhaseComplete(phase);
+              const nextVal = !state.checked[k];
+              state.checked[k] = nextVal;
+
+              if (nextVal) {
+                state.streak += 1;
+                state.bestStreak = Math.max(state.bestStreak, state.streak);
+                bumpStreak();
+                spawnSparks(ev.clientX, ev.clientY, 16);
+
+                if (!wasPhaseDone && isPhaseComplete(phase)) {
+                  sfxPhaseClear();
+                  spawnConfetti(70);
+                  showFloatingXP(ev.clientX, ev.clientY, `+${XP_PER_STEP + XP_PHASE_BONUS} XP!`, true);
+                  showToast("🎉", `${phase.title.split(":")[0]} Cleared!`, `+${XP_PHASE_BONUS} XP Phase Bonus!`);
+                } else {
+                  sfxCheck(state.streak);
+                  showFloatingXP(ev.clientX, ev.clientY, `+${XP_PER_STEP} XP`);
+                }
+              } else {
+                state.streak = 0;
+                sfxUncheck();
+              }
+
+              saveState();
+              renderPhases();
+              updateHUD(true);
+            });
+
+            stepsList.appendChild(item);
+          });
+
+          grpEl.appendChild(grpHeader);
+          grpEl.appendChild(stepsList);
+          body.appendChild(grpEl);
+        });
+
+        card.appendChild(header);
+        card.appendChild(body);
+        root.appendChild(card);
+      });
+    }
+
+    function bumpStreak() {
+      const chip = document.getElementById("streak-chip");
+      chip.classList.remove("bump");
+      void chip.offsetWidth;
+      chip.classList.add("bump");
+      setTimeout(() => chip.classList.remove("bump"), 260);
+    }
+
+    // =========================================================================
+    // LIVE CODING STOPWATCH
+    // =========================================================================
+    let timerInterval = null;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      const h = Math.floor(m / 60);
+      if (h > 0) {
+        return `${String(h).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function renderTimer() {
+      document.getElementById("timer-display").textContent = formatTime(state.elapsedSec);
+    }
+
+    document.getElementById("timer-toggle").addEventListener("click", (e) => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        e.target.textContent = "▶";
+      } else {
+        timerInterval = setInterval(() => {
+          state.elapsedSec++;
+          renderTimer();
+          if (state.elapsedSec % 5 === 0) saveState();
+        }, 1000);
+        e.target.textContent = "⏸";
+      }
+    });
+
+    document.getElementById("timer-reset").addEventListener("click", () => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        document.getElementById("timer-toggle").textContent = "▶";
+      }
+      state.elapsedSec = 0;
+      renderTimer();
+      saveState();
+    });
+
+    // =========================================================================
+    // TOOLBAR & CONTROLS
+    // =========================================================================
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderPhases();
+      });
+    });
+
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderPhases();
+    });
+
+    document.getElementById("expand-all").addEventListener("click", () => {
+      state.collapsed = {};
+      saveState();
+      renderPhases();
+    });
+
+    document.getElementById("collapse-all").addEventListener("click", () => {
+      QUEST_PHASES.forEach(p => (state.collapsed[p.id] = true));
+      saveState();
+      renderPhases();
+    });
+
+    document.getElementById("sound-toggle").addEventListener("click", () => {
+      state.soundOn = !state.soundOn;
+      saveState();
+      updateHUD(false);
+      if (state.soundOn) sfxCheck(1);
+    });
+
+    document.getElementById("reset-all").addEventListener("click", () => {
+      if (!confirm("Reset all checked items, XP, and streak back to zero for a fresh live coding run?")) return;
+      state.checked = {};
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.elapsedSec = 0;
+      state.victoryShown = false;
+      currentLvl = 1;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        document.getElementById("timer-toggle").textContent = "▶";
+      }
+      saveState();
+      renderTimer();
+      renderPhases();
+      updateHUD(false);
+    });
+
+    document.getElementById("close-victory").addEventListener("click", () => {
+      document.getElementById("victory-modal").classList.remove("open");
+    });
+
+    // Boot
+    const initTotals = computeTotals();
+    for (const r of RANKS) {
+      if (initTotals.pct >= r.minPct) currentLvl = r.lvl;
+    }
+    renderTimer();
+    renderPhases();
+    updateHUD(false);
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+
+# Local databases & environment variables
+*.db
+*.sqlite3
+.env
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
